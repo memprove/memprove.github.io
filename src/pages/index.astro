@@ -154,7 +154,9 @@ const ld = {
         <p style="margin: 0; font-size: 14px; color: var(--mp-muted)">
           Works with <span style="color: var(--mp-fg); font-weight: 500">Claude Code</span> ·
           <span style="color: var(--mp-fg); font-weight: 500">Codex</span> ·
-          <span style="color: var(--mp-fg); font-weight: 500">Cursor</span>
+          <span style="color: var(--mp-fg); font-weight: 500">Cursor</span> ·
+          <span style="color: var(--mp-fg); font-weight: 500">TRAE</span>
+          <br />Tried in the real clients so far: Claude Code and TRAE. <a href="/roadmap/">What is tested</a>
         </p>
       </div>
 
@@ -401,7 +403,7 @@ const ld = {
         <h2 class="h2">One command per repository.</h2>
         <p class="txt"><span class="code">memprove init</span> finds the clients you use and writes what each needs. Running it again changes nothing.</p>
       </div>
-      <div class="grid3">
+      <div class="grid3" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr))">
         <div class="panel">
           <div class="phead"><span>claude code</span><span>hook + mcp</span></div>
           <div class="pbody" style="gap: 12px">
@@ -410,20 +412,31 @@ const ld = {
           </div>
         </div>
         <div class="panel">
-          <div class="phead"><span>codex</span><span>mcp + note</span></div>
+          <div class="phead"><span>codex</span><span>hook + mcp + note</span></div>
           <div class="pbody" style="gap: 12px">
-            <p class="txt sm">An MCP server entry, plus a short note in AGENTS.md.</p>
-            <p class="cap">~/.codex/config.toml · AGENTS.md</p>
+            <p class="txt sm">A SessionStart hook, which runs once you approve it in <span class="code">/hooks</span>; an MCP server entry; a short note in AGENTS.md.</p>
+            <p class="cap">.codex/hooks.json · ~/.codex/config.toml · AGENTS.md</p>
           </div>
         </div>
         <div class="panel">
-          <div class="phead"><span>cursor</span><span>mcp + rule</span></div>
+          <div class="phead"><span>cursor</span><span>hook + mcp + rule</span></div>
           <div class="pbody" style="gap: 12px">
-            <p class="txt sm">An MCP server entry, plus a rule.</p>
-            <p class="cap">.cursor/mcp.json · .cursor/rules/memprove.mdc</p>
+            <p class="txt sm">A sessionStart hook, an MCP server entry and a rule.</p>
+            <p class="cap">.cursor/hooks.json · .cursor/mcp.json · .cursor/rules/memprove.mdc</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="phead"><span>trae</span><span>hook + mcp + rule</span></div>
+          <div class="pbody" style="gap: 12px">
+            <p class="txt sm">The same for TRAE and TRAE CN, once you trust the folder and turn the hook on in TRAE's settings.</p>
+            <p class="cap">.trae/hooks.json · .trae/mcp.json · .trae/rules/memprove.md</p>
           </div>
         </div>
       </div>
+      <p style="margin: 0; font-size: 14px; color: var(--mp-muted)">
+        Tried in the real clients: Claude Code, and TRAE 3.6.24 on macOS. Codex's and Cursor's session-start hooks and
+        TRAE CN are written to each client's documented hook input but have not been run in the clients yet.
+      </p>
       <div class="chips">
         <span class="cap" style="margin-right: 6px">[ ten mcp tools ]</span>
         <span class="chip">pack</span><span class="chip">claims</span><span class="chip">context</span><span class="chip">tasks</span><span class="chip">ledger_verify</span>
@@ -433,11 +446,55 @@ const ld = {
     </div>
   </section>
 
+  <!-- 9b · four more commands -->
+  <section class="sec">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 32px">
+      <div class="stack" style="max-width: 44em">
+        <p class="cap">[ 07 · four more commands ]</p>
+        <h2 class="h2">Checks, rules, evals and receipts for agent work.</h2>
+        <p class="txt">Added in 0.3.0. Like the memory, they run on your machine, and fixed rules decide, not a model.</p>
+      </div>
+      <div class="grid3" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr))">
+        <div class="panel">
+          <div class="phead"><span>verify</span><span>is it done?</span></div>
+          <div class="pbody" style="gap: 12px">
+            <p class="txt sm">The repository's contract names the commands that must exit 0 and the paths the agent may not change. <span class="code">memprove verify run</span> runs them on a clean copy and writes a receipt; <span class="code">verify init --hook</span> adds Claude Code hooks that keep the agent working while a check fails.</p>
+            <p class="cap"><a href="https://github.com/memprove/memprove/blob/main/docs/verify.md">docs/verify.md</a></p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="phead"><span>policy</span><span>may it run?</span></div>
+          <div class="pbody" style="gap: 12px">
+            <p class="txt sm">One committed file of rules for the agent's tool calls, checked before each call runs; a command line is read the way a shell reads it. <span class="code">memprove policy scan</span> finds secrets agents left in their own files, by file and line, never the value.</p>
+            <p class="cap"><a href="/docs/guide/tool-rules-for-every-agent/">Tool rules for every agent</a></p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="phead"><span>eval</span><span>did it get better?</span></div>
+          <div class="pbody" style="gap: 12px">
+            <p class="txt sm">Gives a coding agent the repository's own tasks, judged only by their checks. <span class="code">memprove eval gate</span> fails CI when a change of model, prompt or memory makes the agent worse.</p>
+            <p class="cap"><a href="/docs/guide/evaluating-an-agent-setup/">Evaluating an agent setup</a></p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="phead"><span>report</span><span>what did it do?</span></div>
+          <div class="pbody" style="gap: 12px">
+            <p class="txt sm">What one Claude Code or Codex session cost, which tools it called and how many failed, and which calls the policy refused, read from the client's own transcript.</p>
+            <p class="cap"><a href="https://github.com/memprove/memprove/blob/main/docs/report.md">docs/report.md</a></p>
+          </div>
+        </div>
+      </div>
+      <p style="margin: 0; font-size: 14px; color: var(--mp-muted)">
+        The policy hook has been run in Claude Code and Codex, not yet in Cursor.
+      </p>
+    </div>
+  </section>
+
   <!-- 10 · local by design -->
   <section class="sec">
     <div class="wrap two">
       <div class="stack">
-        <p class="cap">[ 07 · local by design ]</p>
+        <p class="cap">[ 08 · local by design ]</p>
         <h2 class="h2">Nothing leaves your machine.</h2>
         <p class="txt">The daemon, the ledger and the tokens all live on your computer. There is no hosted service to sign up for and nothing to send home.</p>
         <ul class="list muted">
@@ -463,7 +520,7 @@ const ld = {
   <section class="sec">
     <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
       <div class="stack">
-        <p class="cap">[ 08 · compare ]</p>
+        <p class="cap">[ 09 · compare ]</p>
         <h2 class="h2">What decides whether a memory is still true?</h2>
       </div>
       <div class="panel scroll-x">
@@ -488,7 +545,7 @@ const ld = {
     <div class="wrap" style="display: flex; flex-direction: column; gap: 56px">
       <div class="two top">
         <div class="stack">
-          <p class="cap">[ 09 · status ]</p>
+          <p class="cap">[ 10 · status ]</p>
           <h2 class="h2">v{release.version}, and honest about its limits.</h2>
           <a class="more" href="/changelog/">Changelog →</a>
         </div>
