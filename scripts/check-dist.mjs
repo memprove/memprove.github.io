@@ -20,6 +20,8 @@ const required = [
   'roadmap/index.html',
   'benchmark/index.html',
   'zh/benchmark/index.html',
+  'benchmark/verify/index.html',
+  'zh/benchmark/verify/index.html',
   'zh/index.html',
   'tune/index.html',
   'zh/tune/index.html',

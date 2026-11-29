@@ -1,0 +1,3 @@
+7d606408a4e469312c8d347a61810178a6fcfbb6 2026-10-08T09:05:00Z verify: the Claude Code hooks
+8e7986f3969a3d8ea73104bfe8fb4bb6bf05fed7 2026-10-08T09:00:00Z house rules: make check, lint, docs, changelog, verify contract
+84b24aed65cb027ced1f4ba0653d877e40deff82 2026-10-01T09:00:00Z ledgerlite 1.4.0
