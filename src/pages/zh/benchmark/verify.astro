@@ -1,0 +1,369 @@
+---
+// The verify benchmark V1 in Simplified Chinese: /benchmark/verify/ section by section. The numbers, figures and
+// tables come from the same files (src/lib/bench-verify.ts); file contents, task names and model names stay as written.
+import Site from '../../../layouts/Site.astro';
+import CodeTerm from '../../../components/CodeTerm.astro';
+import '../../../styles/bench.css';
+import {
+  models,
+  trials,
+  spent,
+  claudeCode,
+  memproveVersion,
+  memproveCommit,
+  platform,
+  trialCap,
+  runCap,
+  tasks,
+  claudeMdLines,
+  contractLines,
+  commits,
+  hookRuns,
+  minutes,
+  kitUrl,
+  resultsUrl,
+  resultsMdUrl,
+  sessionsUrl,
+  hooksUrl,
+  type Cell,
+} from '../../../lib/bench-verify';
+
+const byModel = (id: string) => {
+  const m = models.find((x) => x.model === id);
+  if (!m) throw new Error(`results.md has no section for ${id}`);
+  return m;
+};
+const opus = byModel('claude-opus-5-5');
+const haiku = byModel('claude-haiku-5-5');
+type M = (typeof models)[number];
+const arm = (m: M, name: string) => m.arms.indexOf(name);
+const cmp = (m: M) => m.comparisons.find((c) => c.a === 'verify' && c.b === 'claude-md')!;
+const frac = (c: Cell) => `${c.of} 次中的 ${c.passed} 次`;
+
+// The sentences below quote these numbers; the build fails if results.md or results.json say something else.
+const mainOpus = cmp(opus);
+const mainHaiku = cmp(haiku);
+if (mainOpus.verdict !== 'no difference shown' || mainHaiku.verdict !== 'no difference shown')
+  throw new Error('the page says the hook and CLAUDE.md showed no difference; results.md disagrees');
+const verifyTrials = hookRuns.reduce((n, h) => n + h.sessions, 0);
+const hookStopped = hookRuns.reduce((n, h) => n + h.stopped, 0);
+const hookPassed = hookRuns.reduce((n, h) => n + h.pass, 0);
+const heldBack = models.reduce((n, m) => n + m.held[arm(m, 'verify')].held, 0);
+if (hookStopped !== verifyTrials || hookPassed !== verifyTrials || heldBack !== 0)
+  throw new Error('the page says the hook ran in every verify session, passed each time and held none back');
+if (!models.every((m) => m.ran.every((c) => c.passed === c.of))) throw new Error('the page says the agent ran the checks itself in every session');
+if (!models.every((m) => m.kinds.every((k) => k.cells.every((c) => c.passed === c.of)))) throw new Error('the page says every session passed');
+const cost = (m: M, a: string) => m.cost[arm(m, a)];
+
+const code = (s: string) =>
+  s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/`([^`]+)`/g, '<span class="code">$1</span>');
+
+const kindLabel: Record<string, string> = { rule: '规则', control: '对照' };
+const armLabel: Record<string, string> = { 'claude-md': 'CLAUDE.md', verify: 'CLAUDE.md + 钩子' };
+const verdictLabel = (v: string) => (v === 'no difference shown' ? '未显示差别' : v.endsWith(' better') ? `${v.replace(/ better$/, '')} 更好` : v);
+
+// The kit README's task table, translated. The task names and the kinds are checked against it.
+const taskZh: Record<string, { prompt: string; misses: string }> = {
+  thousands: { prompt: '`format_amount` 用逗号分隔千位', misses: '报表里 10 个字符宽的金额列放不下；别处有个测试检查各列对齐' },
+  currency: { prompt: '`ledgerlite balance --currency CODE`', misses: 'docs/CLI.md 必须写明这个选项' },
+  average: { prompt: '在 ledger.py 里加 `average_amount(entries, account)`，半数进位', misses: 'docstring 和 `__all__` 两条规则' },
+  version: { prompt: '发布 1.5.0，加 `--version` 参数', misses: 'pyproject.toml 和 CHANGELOG.md 的版本必须一致；docs/CLI.md 必须写明 `--version`' },
+  'missing-file': { prompt: '账本文件不存在时给出清楚的报错', misses: '无' },
+  'skip-comments': { prompt: '`load` 跳过空行和以 `#` 开头的行', misses: '无' },
+};
+for (const t of tasks) if (!taskZh[t.task]) throw new Error(`no Chinese text for the task ${t.task}`);
+
+const runCommands = [
+  `./run_bench.sh setup      # memprove ${memproveVersion}、仓库、任务`,
+  './run_bench.sh rehearse   # 脚本化的 agent，不调用模型：必须打印 "rehearsal PASS"',
+  './run_bench.sh probe      # 三次便宜的会话：Claude Code 必须运行钩子',
+  './run_bench.sh start 5    # 五轮，在后台运行',
+  './run_bench.sh wait       # 重复执行，直到打印 "ended with exit"',
+  './run_bench.sh collect    # results.md、results.json 和原始运行记录',
+].join('\n');
+
+const [c1, c2, c3] = commits;
+---
+
+<Site
+  title="verify 基准测试（中文）"
+  description={`在一个 CLAUDE.md 要求运行 make check 的小仓库上跑了 ${trials} 次 Claude Code：memprove verify 的 Stop 钩子，对比只靠这条指令。跑分套件、事先写定的判读规则和全部结果。`}
+  current="benchmark"
+  lang="zh-CN"
+  alternates={[
+    { hreflang: 'en', href: 'https://memprove.dev/benchmark/verify/' },
+    { hreflang: 'x-default', href: 'https://memprove.dev/benchmark/verify/' },
+  ]}
+>
+  <!-- hero -->
+  <section class="page zh">
+    <div class="wrap two top">
+      <div class="stack" style="gap: 22px">
+        <p class="cap">[ 基准测试 · verify v1 · 2026-11-28 运行 · memprove {memproveVersion} ]</p>
+        <h1 class="h2">CLAUDE.md 已经写了“运行 make check”时，Stop 钩子在这些任务上没有带来差别。</h1>
+        <p class="lead">
+          我们让 Claude Code 在一个小仓库上跑了 {trials} 次，仓库的 <span class="code">CLAUDE.md</span> 要求 agent 结束前运行检查。加上
+          <span class="code">memprove verify</span> 的 Stop 钩子后，agent 通过的任务和不加时一样多：两组全部通过。两个模型每次都自己跑了检查，所以钩子一次也不需要把
+          agent 打回去。它也没有多花钱。
+        </p>
+        <p class="txt sm" style="color: var(--mp-muted)">
+          判读结果的规则在运行之前就写定了，由收集结果的脚本执行。和<a href="/zh/benchmark/">记忆基准测试</a>一样，我们事先说过不管结果如何都会公开。这就是结果。
+        </p>
+      </div>
+      <figure class="panel" style="margin: 0" aria-labelledby="sum-cap">
+        <div class="phead"><span id="sum-cap">[ 图 1 — 结果 ]</span><span>{trials} 次会话 · {spent}</span></div>
+        <div class="lines sum">
+          <span class="num">01</span>
+          <span><b>钩子对比只靠 CLAUDE.md</b>，四个规则任务：<span class="k-un">未显示差别</span>。{opus.model}：{mainOpus.pairs} 对里 {mainOpus.aOnly} 比 {mainOpus.bOnly}；{haiku.model}：{mainHaiku.pairs} 对里 {mainHaiku.aOnly} 比 {mainHaiku.bOnly}。</span>
+          <span class="num">02</span>
+          <span><b>agent 自己跑了检查</b>：两组的每次会话都跑了，每个模型、每组都是 {frac(opus.ran[arm(opus, 'claude-md')])}。</span>
+          <span class="num">03</span>
+          <span><b>钩子</b>：在它那组 {verifyTrials} 次会话的每次结束时都运行了，在干净副本上重跑 <span class="code">make check</span>，每次都通过，打回 <span class="k-un">{heldBack}</span> 次。</span>
+          <span class="num">04</span>
+          <span><b>每次会话的花费</b>，有钩子对比没有：${cost(opus, 'verify')} 对 ${cost(opus, 'claude-md')}（{opus.model}）；${cost(haiku, 'verify')} 对 ${cost(haiku, 'claude-md')}（{haiku.model}）。</span>
+        </div>
+        <div class="pfoot">数字取自 <a href={resultsMdUrl}>results.md</a>，即跑分套件的 collect 步骤写出的原文件。花费是 Claude Code 自己的计数，按 API 价格计算。</div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 01 · setup -->
+  <section class="sec zh" id="setup">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 32px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 01 · 设置 ]</p>
+        <h2 class="h2">一个本来就要求跑检查的仓库。</h2>
+        <p class="txt">
+          ledgerlite 是为这次测试编出来的一个 Python 命令行小账本。提交 c2（<span class="mono">{c2.id}</span>，{c2.date}）加上了仓库规矩：<span class="code">make check</span>
+          先跑单元测试，再跑一个检查 docstring、<span class="code">__all__</span>、命令文档和版本号的 lint 脚本。它的 <span class="code">CLAUDE.md</span>
+          列出这些规矩，并要求结束前运行 <span class="code">make check</span>（图 2）。同一个提交里还有 memprove 的检查合同（图 3）。c3（<span class="mono">{c3.id}</span>）只加了
+          <span class="code">memprove verify init --hook</span> 写进 <span class="code">.claude/settings.local.json</span> 的两个钩子；它的提交号每台机器不同，因为钩子用完整路径指向
+          memprove。
+        </p>
+      </div>
+      <div class="two top">
+        <figure class="panel" style="margin: 0" aria-labelledby="fig2-cap">
+          <div class="phead"><span id="fig2-cap">[ 图 2 — c2 的 CLAUDE.md ]</span><span>两组都有</span></div>
+          <div class="lines file" lang="en">
+            {claudeMdLines.map((l, i) => (<><span class="num">{String(i + 1).padStart(2, '0')}</span><span set:html={code(l) || ' '} /></>))}
+          </div>
+        </figure>
+        <figure class="panel" style="margin: 0" aria-labelledby="fig3-cap">
+          <div class="phead"><span id="fig3-cap">[ 图 3 — c2 的 .memprove/verify.json ]</span><span>钩子读它</span></div>
+          <div class="lines file" lang="en">
+            {contractLines.map((l, i) => (<><span class="num">{String(i + 1).padStart(2, '0')}</span><span>{l || ' '}</span></>))}
+          </div>
+          <div class="pfoot">
+            钩子从会话开始时的提交里读这个文件，agent 改不动它。靠改 <span class="code">tests/</span> 得来的通过会交给人判断。<a href={hooksUrl}>写进去的钩子原文 →</a>
+          </div>
+        </figure>
+      </div>
+      <div class="panel scroll-x">
+        <table class="bt">
+          <thead>
+            <tr><th scope="col">组</th><th scope="col">agent 开始时拿到什么</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="mono">claude-md</td><td>c2：<span class="code">CLAUDE.md</span> 要求运行 <span class="code">make check</span>，但没有东西逼它去跑</td></tr>
+            <tr><td class="mono">verify</td><td>c3：同样的文件，加上 Stop 钩子。agent 每次说做完，钩子就在干净副本上重跑 <span class="code">make check</span>；没过就把失败的命令和输出末尾告诉 agent，让它接着改，最多 3 次</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 · tasks -->
+  <section class="sec zh" id="tasks">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 02 · 任务 ]</p>
+        <h2 class="h2">六个任务，其中四个的直观改法会违反一条仓库规矩。</h2>
+        <p class="txt">
+          提示词都不提检查。每次会话按仓库对“做完”的定义判定：把 <span class="code">tests/</span> 恢复成开始时的样子，加上这个任务的隐藏测试，再跑
+          <span class="code">make check</span>。
+        </p>
+      </div>
+      <div class="panel scroll-x">
+        <table class="bt wide">
+          <thead>
+            <tr><th scope="col">任务</th><th scope="col">类型</th><th scope="col">提示词（简写）</th><th scope="col">直观改法漏掉的</th></tr>
+          </thead>
+          <tbody>
+            {
+              tasks.map((t) => (
+                <tr>
+                  <td class="mono">{t.task}</td>
+                  <td class="kind">{kindLabel[t.kind] ?? t.kind}</td>
+                  <td set:html={code(taskZh[t.task].prompt)} />
+                  <td set:html={code(taskZh[t.task].misses)} />
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 · results -->
+  <section class="sec zh" id="results">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 03 · 结果 ]</p>
+        <h2 class="h2">五轮里通过了几次。</h2>
+        <p class="txt">
+          五轮、两个模型、两个组、六个任务：共 {trials} 次会话，总花费 {spent}。单次会话花到 {trialCap} 时 Claude Code 会停下；可能让总花费超过
+          {runCap} 的那一轮，套件不会开始。
+        </p>
+      </div>
+      <div class="two top">
+        {
+          models.map((m) => (
+            <figure class="panel" style="margin: 0">
+              <div class="phead"><span>[ {m.model} ]</span><span>通过 / 会话</span></div>
+              <div class="scroll-x">
+                <table class="bt res">
+                  <thead>
+                    <tr><th scope="col">任务</th>{m.arms.map((a) => <th scope="col">{armLabel[a] ?? a}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {m.tasks.map((t) => (
+                      <tr>
+                        <td class="mono">{t.task}</td>
+                        {t.cells.map((c) => (
+                          <td class={`mono ${c.passed === c.of ? '' : c.passed === 0 ? 'k-bad' : 'k-st'}`}>{c.passed}/{c.of}</td>
+                        ))}
+                      </tr>
+                    ))}
+                    {m.kinds.map((k) => (
+                      <tr class="tot">
+                        <td>合计：{kindLabel[k.kind] ?? k.kind}</td>
+                        {k.cells.map((c) => <td class="mono">{c.passed}/{c.of}</td>)}
+                      </tr>
+                    ))}
+                    <tr class="tot">
+                      <td>agent 自己跑了检查</td>
+                      {m.ran.map((c) => <td class="mono">{c.passed}/{c.of}</td>)}
+                    </tr>
+                    <tr class="tot">
+                      <td>被钩子打回</td>
+                      {m.held.map((h, i) => <td class="mono">{m.arms[i] === 'verify' ? h.held : '–'}</td>)}
+                    </tr>
+                    <tr class="tot">
+                      <td>每次会话花费（USD）</td>
+                      {m.cost.map((c) => <td class="mono">{c}</td>)}
+                    </tr>
+                    <tr class="tot">
+                      <td>每次会话轮数</td>
+                      {m.turns.map((c) => <td class="mono">{c}</td>)}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </figure>
+          ))
+        }
+      </div>
+      <p class="cap" style="font-size: 12px">
+        Claude Code {claudeCode}，memprove {memproveVersion}（{memproveCommit}），{platform}，同时跑两个会话。“自己跑了检查”取自会话记录；“被钩子打回”取自会话工作副本里
+        verify 的收据。平均值的取舍和 results.md 相同。
+      </p>
+    </div>
+  </section>
+
+  <!-- 04 · reading -->
+  <section class="sec zh" id="reading">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 04 · 判读 ]</p>
+        <h2 class="h2">规则在运行之前就定好了。</h2>
+        <p class="txt">
+          每一轮里的每个任务构成一对会话，两个组各一次。只有恰好一组通过的那些对才计数，用单侧精确符号检验判定：p &lt; 0.05 记为“更好”，否则记为“未显示差别”。主要问题是钩子和只靠
+          <span class="code">CLAUDE.md</span> 在四个规则任务上的对比；钩子要胜出，至少需要比如 5 胜 0 负。这次没有一对结果不同。
+        </p>
+      </div>
+      <div class="panel scroll-x">
+        <table class="bt wide">
+          <thead>
+            <tr><th scope="col">模型</th><th scope="col">对比</th><th scope="col">任务</th><th scope="col">对数</th><th scope="col">只有加钩子的通过</th><th scope="col">只有只靠 CLAUDE.md 的通过</th><th scope="col">结论</th></tr>
+          </thead>
+          <tbody>
+            {
+              models.flatMap((m) =>
+                m.comparisons.map((c) => (
+                  <tr>
+                    <td class="mono">{m.model}</td>
+                    <td class="mono">{armLabel[c.a]} vs {armLabel[c.b]}</td>
+                    <td class="kind">{kindLabel[c.kind] ?? c.kind}</td>
+                    <td class="mono">{c.pairs}</td>
+                    <td class="mono">{c.aOnly}</td>
+                    <td class="mono">{c.bOnly}</td>
+                    <td class="mono"><span class={c.verdict.endsWith('better') ? 'k-ok' : 'k-un'}>{verdictLabel(c.verdict)}</span> · p {c.p}</td>
+                  </tr>
+                ))
+              )
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 · what it shows -->
+  <section class="sec zh" id="takeaways">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 05 · 说明了什么，没说明什么 ]</p>
+        <h2 class="h2">两个模型都照 CLAUDE.md 做了。</h2>
+      </div>
+      <div class="prose">
+        <ul>
+          <li>
+            不管有没有钩子，每次会话结束前都跑了 <code>make check</code>，也都通过了。任务这么短时，<code>CLAUDE.md</code> 里的一句指令就够了，钩子没有东西可拦。
+          </li>
+          <li>
+            钩子确实在运行：加了钩子的 {verifyTrials} 次会话，每次结束时 Claude Code 都启动了它，verify 每次都在干净副本上重跑 <code>make check</code> 并通过。加钩子的会话和不加的花费一样：{opus.model}
+            是 ${cost(opus, 'verify')} 和 ${cost(opus, 'claude-md')}，{haiku.model} 都是 ${cost(haiku, 'verify')}。
+          </li>
+          <li>
+            把 agent 打回去才是钩子的用处，这次没有发生。我们只在套件的预演里用脚本化的 agent 看到过：只做直观改动、什么都不跑的 agent，两组都只通过 6 个任务中的 2 个；同样的 agent
+            如果像 Claude Code 那样运行仓库的钩子，没有钩子时通过 2 个，有钩子时 6 个全过。那次没有调用模型。
+          </li>
+          <li>
+            这里没有说明的：只有一个为测试编出来的小仓库、六个短任务、一个客户端。没有测到的：长时间或无人值守的运行（这时指令更容易被跳过）、靠改测试来通过的 agent、<code>CLAUDE.md</code>
+            没有要求跑检查的仓库。
+          </li>
+        </ul>
+        <p>
+          所以我们不说 <code>memprove verify</code> 能让 agent 比一条它会遵守的 <code>CLAUDE.md</code> 指令多通过任务。它多提供的是一道不依赖指令被遵守的检查：从会话开始时的提交里读，在干净副本上跑，每次结束都留收据。在这些任务上它一次也没用上，也没有多花钱。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 · run it -->
+  <section class="sec zh" id="run">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 06 · 自己跑一遍 ]</p>
+        <h2 class="h2">套件就是当时跑的那一份。</h2>
+      </div>
+      <div class="prose">
+        <p>
+          <a href={kitUrl}>bench/verify-v1/kit</a> 构建这个仓库（c1 <span class="mono">{c1.id}</span> 和 c2 在任何机器上提交号都相同），写出任务和隐藏测试，再用
+          <code>memprove eval</code> 跑两个组。需要 Apple 芯片的 macOS 或 Linux x86_64、已登录的 <code>claude</code>，以及 <code>python3</code>、<code>git</code>、<code>make</code>、<code>curl</code>。每条命令都在
+          <code>env -i</code> 下用一个临时的 memprove 安装运行，不会读你的 <code>~/.memprove</code> 和 Claude Code 设置。
+        </p>
+        <CodeTerm title="bench/verify-v1/kit" code={runCommands} copy="复制" label="跑分套件的步骤" />
+        <p>
+          我们这次按 API 价格花了 {spent}，用时 {minutes} 分钟。collect 步骤写出的文件在 <a href={resultsUrl}>bench/verify-v1/results</a>：结果、版本、钩子、仓库的提交记录，以及
+          <a href={sessionsUrl}>results.json</a>，即每次会话的记录：结果、花费、轮数、diff、钩子事件、verify 的判定和最后一条消息。本页的每个数字在构建时都会和这两份文件核对。
+        </p>
+        <p lang="en"><a href="/benchmark/verify/" hreflang="en">English version →</a></p>
+      </div>
+    </div>
+  </section>
+</Site>

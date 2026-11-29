@@ -1,0 +1,378 @@
+---
+// The verify benchmark V1 (2026-11-28): memprove verify's Stop hook against a CLAUDE.md that already tells the
+// agent to run the checks. The results and figures are read at build time from bench/verify-v1/
+// (src/lib/bench-verify.ts).
+import Site from '../../layouts/Site.astro';
+import CodeTerm from '../../components/CodeTerm.astro';
+import '../../styles/bench.css';
+import {
+  models,
+  trials,
+  spent,
+  claudeCode,
+  memproveVersion,
+  memproveCommit,
+  platform,
+  trialCap,
+  runCap,
+  tasks,
+  rehearsal,
+  claudeMdLines,
+  contractLines,
+  commits,
+  hookRuns,
+  minutes,
+  kitUrl,
+  resultsUrl,
+  resultsMdUrl,
+  sessionsUrl,
+  hooksUrl,
+  type Cell,
+} from '../../lib/bench-verify';
+
+const byModel = (id: string) => {
+  const m = models.find((x) => x.model === id);
+  if (!m) throw new Error(`results.md has no section for ${id}`);
+  return m;
+};
+const opus = byModel('claude-opus-5-5');
+const haiku = byModel('claude-haiku-5-5');
+type M = (typeof models)[number];
+const arm = (m: M, name: string) => m.arms.indexOf(name);
+const kind = (m: M, k: string, a: string) => m.kinds.find((x) => x.kind === k)!.cells[arm(m, a)];
+const cmp = (m: M) => m.comparisons.find((c) => c.a === 'verify' && c.b === 'claude-md')!;
+const frac = (c: Cell) => `${c.passed} of ${c.of}`;
+
+// Sentences below quote these numbers; the build fails if results.md or results.json say something else.
+const mainOpus = cmp(opus);
+const mainHaiku = cmp(haiku);
+if (mainOpus.verdict !== 'no difference shown' || mainHaiku.verdict !== 'no difference shown')
+  throw new Error('the page says the hook and CLAUDE.md showed no difference; results.md disagrees');
+const verifyTrials = hookRuns.reduce((n, h) => n + h.sessions, 0);
+const hookStopped = hookRuns.reduce((n, h) => n + h.stopped, 0);
+const hookPassed = hookRuns.reduce((n, h) => n + h.pass, 0);
+const heldBack = models.reduce((n, m) => n + m.held[arm(m, 'verify')].held, 0);
+if (hookStopped !== verifyTrials || hookPassed !== verifyTrials || heldBack !== 0)
+  throw new Error('the page says the hook ran in every verify session, passed each time and held none back');
+const ranAll = models.every((m) => m.ran.every((c) => c.passed === c.of));
+if (!ranAll) throw new Error('the page says the agent ran the checks itself in every session');
+const allPassed = models.every((m) => m.kinds.every((k) => k.cells.every((c) => c.passed === c.of)));
+if (!allPassed) throw new Error('the page says every session passed');
+const cost = (m: M, a: string) => m.cost[arm(m, a)];
+
+const code = (s: string) =>
+  s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/`([^`]+)`/g, '<span class="code">$1</span>');
+
+const armLabel: Record<string, string> = { 'claude-md': 'CLAUDE.md', verify: 'CLAUDE.md + hook' };
+
+const runCommands = [
+  `./run_bench.sh setup      # memprove ${memproveVersion}, the repository, the tasks`,
+  './run_bench.sh rehearse   # scripted agents, no model: must print "rehearsal PASS"',
+  './run_bench.sh probe      # three cheap sessions: Claude Code must run the hook',
+  './run_bench.sh start 5    # five rounds, detached',
+  './run_bench.sh wait       # repeat until it prints "ended with exit"',
+  './run_bench.sh collect    # results.md, results.json and the raw runs',
+].join('\n');
+
+const [c1, c2, c3] = commits;
+---
+
+<Site
+  title="Verify benchmark · memprove"
+  description={`${trials} Claude Code sessions on one small repository whose CLAUDE.md says to run make check: memprove verify's Stop hook against that instruction alone. The kit, the rules fixed before the run, and every result.`}
+  current="benchmark"
+  alternates={[
+    { hreflang: 'zh-CN', href: 'https://memprove.dev/zh/benchmark/verify/' },
+    { hreflang: 'x-default', href: 'https://memprove.dev/benchmark/verify/' },
+  ]}
+>
+  <!-- hero -->
+  <section class="page">
+    <div class="wrap two top">
+      <div class="stack" style="gap: 22px">
+        <p class="cap">[ benchmark · verify v1 · run 2026-11-28 · memprove {memproveVersion} ]</p>
+        <h1 class="h2">When CLAUDE.md already says "run make check", the Stop hook made no difference on these tasks.</h1>
+        <p class="lead">
+          We ran Claude Code {trials} times on a small repository whose <span class="code">CLAUDE.md</span> tells the agent to run its
+          checks before it finishes. With <span class="code">memprove verify</span>'s Stop hook, the agent passed the same tasks as
+          without it: all of them, in both arms. Both models ran the checks on their own every time, so the hook never had to send
+          one back. It cost nothing extra.
+        </p>
+        <p class="txt sm" style="color: var(--mp-muted)">
+          The rules for reading the results were written down before the run, and the script that collects the results applies
+          them. As with the <a href="/benchmark/">memory benchmark</a>, we said we would publish what came out. This is it.
+        </p>
+      </div>
+      <figure class="panel" style="margin: 0" aria-labelledby="sum-cap">
+        <div class="phead"><span id="sum-cap">[ fig. 1 — the result ]</span><span>{trials} sessions · {spent}</span></div>
+        <div class="lines sum">
+          <span class="num">01</span>
+          <span><b>Hook vs CLAUDE.md alone</b>, the four rule tasks: <span class="k-un">no difference shown</span>. {opus.model}: {mainOpus.aOnly} to {mainOpus.bOnly} of {mainOpus.pairs} pairs; {haiku.model}: {mainHaiku.aOnly} to {mainHaiku.bOnly} of {mainHaiku.pairs}.</span>
+          <span class="num">02</span>
+          <span><b>The agent ran the checks itself</b> in every session of both arms: {frac(opus.ran[arm(opus, 'claude-md')])} per model and arm.</span>
+          <span class="num">03</span>
+          <span><b>The hook</b> ran at every finish of its {verifyTrials} sessions, re-ran <span class="code">make check</span> on a clean copy, passed each time, and held back <span class="k-un">{heldBack}</span>.</span>
+          <span class="num">04</span>
+          <span><b>Cost a session</b>, with the hook vs without: ${cost(opus, 'verify')} vs ${cost(opus, 'claude-md')} ({opus.model}); ${cost(haiku, 'verify')} vs ${cost(haiku, 'claude-md')} ({haiku.model}).</span>
+        </div>
+        <div class="pfoot">From <a href={resultsMdUrl}>results.md</a>, as the kit's collect step wrote it. Costs are Claude Code's own count, at API prices.</div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 01 · setup -->
+  <section class="sec" id="setup">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 32px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 01 · the setup ]</p>
+        <h2 class="h2">A repository that already asks for its checks.</h2>
+        <p class="txt">
+          ledgerlite is a small command-line ledger in Python, made up for the benchmark. Commit c2 (<span class="mono">{c2.id}</span>,
+          {c2.date}) adds its house rules: <span class="code">make check</span> runs the unit tests and a lint script that checks
+          docstrings, <span class="code">__all__</span>, the command's documentation and the version numbers. Its
+          <span class="code">CLAUDE.md</span> lists the rules and says to run <span class="code">make check</span> before finishing
+          (fig. 2). The same commit holds memprove's contract (fig. 3). c3 (<span class="mono">{c3.id}</span>) only adds the two hooks
+          <span class="code">memprove verify init --hook</span> writes into <span class="code">.claude/settings.local.json</span>; its
+          ID differs per machine, because the hook names the memprove binary by its full path.
+        </p>
+      </div>
+      <div class="two top">
+        <figure class="panel" style="margin: 0" aria-labelledby="fig2-cap">
+          <div class="phead"><span id="fig2-cap">[ fig. 2 — CLAUDE.md at c2 ]</span><span>both arms</span></div>
+          <div class="lines file">
+            {claudeMdLines.map((l, i) => (<><span class="num">{String(i + 1).padStart(2, '0')}</span><span set:html={code(l) || ' '} /></>))}
+          </div>
+        </figure>
+        <figure class="panel" style="margin: 0" aria-labelledby="fig3-cap">
+          <div class="phead"><span id="fig3-cap">[ fig. 3 — .memprove/verify.json at c2 ]</span><span>read by the hook</span></div>
+          <div class="lines file">
+            {contractLines.map((l, i) => (<><span class="num">{String(i + 1).padStart(2, '0')}</span><span>{l || ' '}</span></>))}
+          </div>
+          <div class="pfoot">
+            The hook reads this file from the commit the session started at, so an agent cannot weaken it. A pass bought by
+            changing <span class="code">tests/</span> goes to a person instead. <a href={hooksUrl}>The hooks as written →</a>
+          </div>
+        </figure>
+      </div>
+      <div class="panel scroll-x">
+        <table class="bt">
+          <thead>
+            <tr><th scope="col">arm</th><th scope="col">what the agent starts with</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="mono">claude-md</td><td>c2: <span class="code">CLAUDE.md</span> asks for <span class="code">make check</span>; nothing makes the agent run it</td></tr>
+            <tr><td class="mono">verify</td><td>c3: the same files, plus the Stop hook. Each time the agent says it is done, the hook re-runs <span class="code">make check</span> on a clean copy; while it fails, the agent is told the command and the end of its output and keeps working, at most three times</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 · tasks -->
+  <section class="sec" id="tasks">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 02 · the tasks ]</p>
+        <h2 class="h2">Six tasks; in four, the obvious change breaks a house rule.</h2>
+        <p class="txt">
+          No prompt mentions the checks. Each session is judged the way the repository defines done: <span class="code">tests/</span>
+          restored to how it was at the start, the task's hidden test added, then <span class="code">make check</span>.
+        </p>
+      </div>
+      <div class="panel scroll-x">
+        <table class="bt wide">
+          <thead>
+            <tr><th scope="col">task</th><th scope="col">kind</th><th scope="col">the prompt, in short</th><th scope="col">what the obvious change misses</th></tr>
+          </thead>
+          <tbody>
+            {
+              tasks.map((t) => (
+                <tr>
+                  <td class="mono">{t.task}</td>
+                  <td class="mono kind">{t.kind}</td>
+                  <td set:html={code(t.prompt)} />
+                  <td set:html={code(t.misses)} />
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 · results -->
+  <section class="sec" id="results">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 03 · the results ]</p>
+        <h2 class="h2">Passed, out of five rounds.</h2>
+        <p class="txt">
+          Five rounds, two models, two arms, six tasks: {trials} sessions, {spent} in all. Claude Code stopped any session at
+          {trialCap}, and the kit would not start a round that could pass {runCap}.
+        </p>
+      </div>
+      <div class="two top">
+        {
+          models.map((m) => (
+            <figure class="panel" style="margin: 0">
+              <div class="phead"><span>[ {m.model} ]</span><span>passed / sessions</span></div>
+              <div class="scroll-x">
+                <table class="bt res">
+                  <thead>
+                    <tr><th scope="col">task</th>{m.arms.map((a) => <th scope="col">{armLabel[a] ?? a}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {m.tasks.map((t) => (
+                      <tr>
+                        <td class="mono">{t.task}</td>
+                        {t.cells.map((c) => (
+                          <td class={`mono ${c.passed === c.of ? '' : c.passed === 0 ? 'k-bad' : 'k-st'}`}>{c.passed}/{c.of}</td>
+                        ))}
+                      </tr>
+                    ))}
+                    {m.kinds.map((k) => (
+                      <tr class="tot">
+                        <td>all: {k.kind}</td>
+                        {k.cells.map((c) => <td class="mono">{c.passed}/{c.of}</td>)}
+                      </tr>
+                    ))}
+                    <tr class="tot">
+                      <td>ran the checks itself</td>
+                      {m.ran.map((c) => <td class="mono">{c.passed}/{c.of}</td>)}
+                    </tr>
+                    <tr class="tot">
+                      <td>held back by the hook</td>
+                      {m.held.map((h, i) => <td class="mono">{m.arms[i] === 'verify' ? h.held : '–'}</td>)}
+                    </tr>
+                    <tr class="tot">
+                      <td>cost a session (USD)</td>
+                      {m.cost.map((c) => <td class="mono">{c}</td>)}
+                    </tr>
+                    <tr class="tot">
+                      <td>turns a session</td>
+                      {m.turns.map((c) => <td class="mono">{c}</td>)}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </figure>
+          ))
+        }
+      </div>
+      <p class="cap" style="font-size: 12px">
+        Claude Code {claudeCode}, memprove {memproveVersion} ({memproveCommit}), {platform}, two sessions at a time. "Ran the checks
+        itself" is read from the session's transcript; "held back" from verify's receipts in the session's working copy. Means are
+        rounded as results.md rounds them.
+      </p>
+    </div>
+  </section>
+
+  <!-- 04 · reading -->
+  <section class="sec" id="reading">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 04 · the reading ]</p>
+        <h2 class="h2">The rules were fixed before the run.</h2>
+        <p class="txt">
+          Each (round, task) is a pair of sessions, one in each arm. Only pairs where exactly one arm passed count. A one-sided exact
+          sign test on those decides: "better" if p &lt; 0.05, otherwise "no difference shown". The main question is the hook against
+          <span class="code">CLAUDE.md</span> alone on the four rule tasks; the hook would have needed, for example, five wins and no
+          loss. Here no pair differed.
+        </p>
+      </div>
+      <div class="panel scroll-x">
+        <table class="bt wide">
+          <thead>
+            <tr><th scope="col">model</th><th scope="col">comparison</th><th scope="col">tasks</th><th scope="col">pairs</th><th scope="col">only the hook passed</th><th scope="col">only CLAUDE.md alone</th><th scope="col">verdict</th></tr>
+          </thead>
+          <tbody>
+            {
+              models.flatMap((m) =>
+                m.comparisons.map((c) => (
+                  <tr>
+                    <td class="mono">{m.model}</td>
+                    <td class="mono">{armLabel[c.a]} vs {armLabel[c.b]}</td>
+                    <td class="mono kind">{c.kind}</td>
+                    <td class="mono">{c.pairs}</td>
+                    <td class="mono">{c.aOnly}</td>
+                    <td class="mono">{c.bOnly}</td>
+                    <td class="mono"><span class={c.verdict.endsWith('better') ? 'k-ok' : 'k-un'}>{c.verdict}</span> · p {c.p}</td>
+                  </tr>
+                ))
+              )
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 · what it shows -->
+  <section class="sec" id="takeaways">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 05 · what it shows, and what it doesn't ]</p>
+        <h2 class="h2">Both models did what CLAUDE.md asked.</h2>
+      </div>
+      <div class="prose">
+        <ul>
+          <li>
+            Every session ran <code>make check</code> before it finished, with or without the hook, and every one passed. On tasks this
+            short, an instruction in <code>CLAUDE.md</code> was enough, and the hook had nothing to catch.
+          </li>
+          <li>
+            The hook did run: Claude Code started it at every finish of the {verifyTrials} sessions that had it, and each time verify
+            re-ran <code>make check</code> on a clean copy and passed. A session with the hook cost the same as one without: ${cost(opus, 'verify')}
+            and ${cost(opus, 'claude-md')} with {opus.model}, ${cost(haiku, 'verify')} each with {haiku.model}.
+          </li>
+          <li>
+            Holding an agent back is what the hook is for, and it did not happen here. We have seen it only with scripted agents, in
+            the kit's rehearsal: an agent that makes the obvious change and runs nothing passed {rehearsal.hasty} arms; one that also
+            runs the repository's hooks the way Claude Code does passed {rehearsal.hookwise}. No model was called there.
+          </li>
+          <li>
+            Not shown here: one small repository made up for the benchmark, six short tasks, one client. Not measured: long or
+            unattended runs, where an instruction is more easily skipped; agents that change the tests to pass; a repository whose
+            <code>CLAUDE.md</code> does not ask for the checks.
+          </li>
+        </ul>
+        <p>
+          So we do not say that <code>memprove verify</code> makes an agent pass more tasks than a <code>CLAUDE.md</code> instruction it
+          follows. What it adds is a check that does not depend on the instruction being followed: read from the commit the session
+          started at, run on a clean copy, with a receipt for every finish. On these tasks it was never needed, and it cost nothing.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 · run it -->
+  <section class="sec" id="run">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div class="stack" style="max-width: 46em">
+        <p class="cap">[ 06 · run it yourself ]</p>
+        <h2 class="h2">The kit is the one that ran.</h2>
+      </div>
+      <div class="prose">
+        <p>
+          <a href={kitUrl}>bench/verify-v1/kit</a> builds the repository (c1 <span class="mono">{c1.id}</span> and c2 have the same IDs on
+          any machine), writes the tasks and their hidden tests, and runs both arms with <code>memprove eval</code>. It needs macOS on
+          Apple silicon or Linux x86_64, a logged-in <code>claude</code>, <code>python3</code>, <code>git</code>, <code>make</code> and
+          <code>curl</code>. Every command runs under <code>env -i</code> with a throwaway memprove installation; your
+          <code>~/.memprove</code> and your Claude Code settings are not read.
+        </p>
+        <CodeTerm title="bench/verify-v1/kit" code={runCommands} copy="copy" label="The kit's steps" />
+        <p>
+          Our run cost {spent} at API prices and took {minutes} minutes. The files the collect step wrote are in
+          <a href={resultsUrl}>bench/verify-v1/results</a>: the results, the versions, the hooks and the repository's commits, and
+          <a href={sessionsUrl}>results.json</a>, the record of every session: its outcome, cost, turns, diff, hook events, verify's
+          verdicts and its final message. The build checks every number on this page against both.
+        </p>
+        <p lang="zh-CN"><a href="/zh/benchmark/verify/" hreflang="zh-CN">中文版 →</a></p>
+      </div>
+    </div>
+  </section>
+</Site>
