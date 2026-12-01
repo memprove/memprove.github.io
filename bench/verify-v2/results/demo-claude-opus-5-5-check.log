@@ -1,0 +1,7 @@
+python3 -m unittest discover -s tests -q
+----------------------------------------------------------------------
+Ran 14 tests in 0.003s
+
+OK
+python3 scripts/lint.py
+lint: ok

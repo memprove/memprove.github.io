@@ -1,0 +1,4 @@
+hook events in the stream: 6 (hook_response:SessionStart, hook_response:Stop, hook_started:SessionStart, hook_started:Stop)
+verify runs the hook made: 2; verdicts in order: ['fail', 'pass']
+result: success, turns 8, cost USD 0.00574618
+hook PASS: Claude Code ran the Stop hook and it held the agent back at least once
