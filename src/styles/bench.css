@@ -104,6 +104,25 @@
   padding-left: 14px;
 }
 
+/* /benchmark/verify/: the CLAUDE.md line V2 removes, the run headers over the arms, the demo sessions step by step. */
+.lines .gone {
+  text-decoration: line-through;
+  color: var(--mp-stale);
+}
+.bt th.grp {
+  color: var(--mp-fg);
+  border-bottom: 1px solid var(--mp-line-2);
+}
+.lines.steps {
+  row-gap: 6px;
+  line-height: 1.6;
+}
+.lines.steps .said {
+  font-family: var(--mp-font-serif);
+  font-size: 15px;
+  color: var(--mp-body);
+}
+
 /* The Chinese page: system CJK fonts for running text, as on the other Chinese pages. */
 .zh .lead,
 .zh .txt,

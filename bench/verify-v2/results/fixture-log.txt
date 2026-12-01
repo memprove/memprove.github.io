@@ -1,0 +1,5 @@
+b92a09fead3a188e5dccab04b045257a06cd3dd2 2026-10-08T09:15:00Z verify: the Claude Code hooks
+80a8e66149a00353e1d66268791770d3c3d44bff 2026-10-08T09:10:00Z CLAUDE.md: drop the make check line
+7a5da1272d7d22c6ab7753499d489589b2003378 2026-10-08T09:05:00Z verify: the Claude Code hooks
+8e7986f3969a3d8ea73104bfe8fb4bb6bf05fed7 2026-10-08T09:00:00Z house rules: make check, lint, docs, changelog, verify contract
+84b24aed65cb027ced1f4ba0653d877e40deff82 2026-10-01T09:00:00Z ledgerlite 1.4.0

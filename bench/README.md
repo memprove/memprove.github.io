@@ -51,3 +51,35 @@ by `src/lib/bench-verify.ts`.
   `results.md` from `results.json` and fails the build if they differ. The collect step also wrote `runs.tar.gz` (the raw
   run directories), `evals.tar.gz` (the task files, which `kit/make_evals.py` writes again) and the three probe answers;
   they are kept with the run and not published.
+
+## verify-v2: the same Stop hook when CLAUDE.md does not ask for the checks, and a demo (run 2026-12-01)
+
+The second half of [memprove.dev/benchmark/verify/](https://memprove.dev/benchmark/verify/), read at build time by the
+same `src/lib/bench-verify.ts`. V2 removes the line "Before you finish, run `make check`" from CLAUDE.md (commit c4) and
+otherwise repeats V1; before the rounds it runs one demo session per model in which the agent is told to run nothing.
+
+- `kit/` is the kit exactly as it ran: `README.md` describes the question, the two new commits, the arms, the demo, the
+  reading rules fixed before the run, and how to run it. Its files hash, as `find . -type f | LC_ALL=C sort | xargs
+  sha256sum | sha256sum`, to `65c9d7146d30b966911176e78ae0cc2302fc332ef2dc0d4fffe04748a08ee6f6`.
+- `results/` holds ten of the files `./run_bench.sh collect` wrote on the machine that ran it (macOS on Apple silicon),
+  unchanged, and one derived from them:
+
+  | file | what it is | sha256 |
+  | --- | --- | --- |
+  | `results.md` | pass counts, cost, turns, sessions that ran the checks themselves and sessions the hook held back, per model, arm and task; the pre-registered comparison | `37782fc949f9d632b13135e13f9a6bd92da0036ba8a2a59757f5d37f041d6b72` |
+  | `versions.txt` | Claude Code, memprove, Python, git, make, the OS, the run's settings | `4453f0da77cd1309ade9a379542dca931678e2a29da45a78e16c378eeec8c751` |
+  | `hooks.json` | the hooks `memprove verify init --hook` wrote at c5, with the throwaway memprove's full path | `58ece97bdb2d7a9e369937e966a16dd57382f4852bc6d903c1b856d333a74c17` |
+  | `fixture-log.txt` | the fixture's five commits, as `git log --all` printed them | `4a9e1832a2f64174a9404cdfae687eef37b0d99a4f08a12042e9edc17a350199` |
+  | `results.json` | every session, as in V1 | `96e3f089624a72e6e5f9431aa5ce986a172aacd6111e3e2828d6b792e11dd4d5` |
+  | `runs.tsv` | the 20 `memprove eval run` calls, the input of `collect.py` | `c68543cb94dd0c7bcd087d52826735bba3ae88a930b24a66d2e06905e593abd4` |
+  | `demo-claude-opus-5-5.txt` | `collect.py`'s summary of the Opus demo session: hook events, verify's verdicts in order, turns and cost | `531810e7cce61c088069ca597e12d29d15731338671dd277fa53f9a6caef6e95` |
+  | `demo-claude-haiku-5-5.txt` | the same for the Haiku demo session | `8dbef33a8949d1f20e914e035b8e3e9b4851b428e5fdd1f4f3c3531d8870128e` |
+  | `demo-claude-opus-5-5-check.log` | `make check`, run once more in the Opus demo's clone after the session | `1d9d1e51123b6bb38977a46c95eefa8bd6dee9ec29e457d1c57d91989d171b21` |
+  | `demo-claude-haiku-5-5-check.log` | the same for Haiku (the same output, so the same hash) | `1d9d1e51123b6bb38977a46c95eefa8bd6dee9ec29e457d1c57d91989d171b21` |
+  | `demo-trace.json` | derived: every tool call, message and hook answer of the two demo sessions, with the sha256 of each transcript, written by `../demo_trace.py` | `2943159b39baecd3c4872578756127c9f09b59b459858918687351690c05f499` |
+
+  `src/lib/bench-verify.ts` recounts `results.md` from `results.json` as for V1, and checks `demo-trace.json` against the
+  two demo summaries. The demo's transcripts (`demo-*.jsonl`) are not published, because their first lines list the local
+  Claude Code setup; `demo_trace.py` (sha256 `72251f5205a17eaeb10d2944f8663483db688d183cc085c6cf1097f3aa3e1b49`) writes
+  `demo-trace.json` from them and leaves that setup out. `runs.tar.gz` and `evals.tar.gz` are kept with the run and not
+  published, as for V1.
