@@ -1,0 +1,111 @@
+---
+// The privacy policy for memprove, its agent plugin and this website. The plugin's plugin.json points here
+// (privacyPolicyUrl), so keep it true of the current release and update /zh/privacy/ in the same change.
+import Site from '../layouts/Site.astro';
+
+const updated = '2026-12-02';
+---
+
+<Site
+  title="Privacy · memprove"
+  description="memprove collects nothing: no account, no telemetry. What it keeps on your machine, what talks to the network and only when you run it, and how this website treats visitors."
+  alternates={[
+    { hreflang: 'zh-CN', href: 'https://memprove.dev/zh/privacy/' },
+    { hreflang: 'x-default', href: 'https://memprove.dev/privacy/' },
+  ]}
+>
+  <section class="page">
+    <div class="wrap">
+      <div class="prose">
+        <p class="cap">[ privacy ]</p>
+        <h1 class="h2">memprove collects nothing about you.</h1>
+        <p>
+          This page covers memprove (the <code>memprove</code> and <code>memproved</code> programs), the memprove agent
+          plugin with its <code>memprove-setup</code> skill, and this website. memprove is open source under the Apache
+          License 2.0; the code that does everything described here is in
+          <a href="https://github.com/memprove/memprove">memprove/memprove</a>. Last updated {updated}.
+        </p>
+
+        <h2>No account, no telemetry</h2>
+        <p>
+          memprove has no account, no sign-up and no usage statistics. Nothing it records is sent to the memprove project
+          or to anyone else. The daemon talks to the other programs over a Unix socket on your machine and has no network
+          access.
+        </p>
+
+        <h2>What stays on your machine</h2>
+        <ul>
+          <li>
+            <strong><code>~/.memprove</code></strong> (or the prefix you chose): the daemon's ledger, with the Tasks,
+            Sessions and statements your agents record, and for each test run recorded with <code>memprove run</code> its
+            command line, exit code, times, the repository state and the last 4 KB of its output and of its error
+            output; the access tokens;
+            backups made when you upgrade.
+          </li>
+          <li>
+            <strong>In each repository</strong>, under Git's own directory and never committed: the receipts of
+            <code>memprove verify</code>; the runs of <code>memprove eval</code>, with each trial's agent and check output
+            and the agent's diff; and the log of tool calls <code>memprove policy</code> refused or sent to a person, in
+            which a secret found in a command is redacted and a command is cut to 200 characters.
+          </li>
+          <li>
+            <strong>Files meant to be committed</strong>, which you review: <code>.memprove/policy.rules</code>,
+            <code>.memprove/verify.json</code>, <code>evals/</code> and the short notes memprove's setup commands add to
+            <code>AGENTS.md</code> or <code>CLAUDE.md</code>.
+          </li>
+        </ul>
+        <p>
+          The ledger keeps what was recorded, including what was later superseded, until you delete it. To remove
+          everything, stop the daemon and delete <code>~/.memprove</code> and the <code>memprove-*</code> directories in
+          your repositories' Git directories.
+        </p>
+        <p>
+          <code>memprove report</code> reads your coding agent's own transcripts on your machine, and
+          <code>memprove policy scan</code> reads the agents' settings and notes in a repository; both only print, and
+          the scan shows at most the first four characters of a secret it finds.
+        </p>
+
+        <h2>What uses the network, and only when you run it</h2>
+        <ul>
+          <li>
+            The installer (<code>install.sh</code>) downloads the release archive and its checksum from GitHub.
+          </li>
+          <li>
+            An evaluation with a real agent (<code>--agent claude-code</code> or <code>--agent codex</code>) starts that
+            agent, which sends your prompt and code to its own provider under that provider's terms, as it does when you
+            use it yourself. The CI workflow that <code>memprove eval init</code> writes runs only when you start it or
+            label a pull request <code>eval</code>, with an API key you add to your repository's secrets.
+          </li>
+        </ul>
+
+        <h2>The agent plugin</h2>
+        <p>
+          The memprove plugin is one skill: instructions for your coding agent, with no code, server or hook of its own.
+          It has the agent run memprove's commands in your repository and report what they changed. It does not install
+          memprove, collect or send anything, or start an evaluation with a real agent unless you ask for one. What your
+          coding agent itself sends to its provider is governed by that agent's terms.
+        </p>
+
+        <h2>This website</h2>
+        <p>
+          memprove.dev is a static site served by GitHub Pages. It sets no cookies and loads no analytics, tracking or
+          third-party scripts; its fonts are served from this site. GitHub, as the host, processes the technical data of
+          each request, such as your IP address, under the
+          <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>.
+          Issues and discussions on GitHub are public and also fall under GitHub's terms.
+        </p>
+
+        <h2>Children</h2>
+        <p>memprove is a tool for software developers and is not directed at children.</p>
+
+        <h2>Changes and contact</h2>
+        <p>
+          When what memprove keeps or sends changes, this page changes in the same release; its history is in
+          <a href="https://github.com/memprove/memprove.github.io/commits/main/src/pages/privacy.astro">the website's repository</a>.
+          Questions go to <a href="https://github.com/memprove/memprove/issues">GitHub issues</a>; please do not paste
+          secrets or private data there.
+        </p>
+      </div>
+    </div>
+  </section>
+</Site>
