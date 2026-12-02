@@ -17,6 +17,8 @@ const required = [
   'index.html',
   '404.html',
   'about/index.html',
+  'privacy/index.html',
+  'zh/privacy/index.html',
   'roadmap/index.html',
   'benchmark/index.html',
   'zh/benchmark/index.html',
